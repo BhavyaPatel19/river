@@ -26,7 +26,7 @@ pub struct EWMean<F: Float + FromPrimitive + AddAssign + SubAssign> {
     pub mean: F,
     pub alpha: F,
     one_minus_alpha: F,
-    initialized: bool,
+    pub(crate) initialized: bool,
 }
 impl<F: Float + FromPrimitive + AddAssign + SubAssign> EWMean<F> {
     pub fn new(alpha: F) -> Self {

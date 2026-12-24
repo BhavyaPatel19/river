@@ -25,14 +25,14 @@ use std::ops::{AddAssign, SubAssign};
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct EWVariance<F: Float + FromPrimitive + AddAssign + SubAssign> {
     pub mean: EWMean<F>,
-    pub sq_mean: EWMean<F>,
+    pub variance: F,
     pub alpha: F,
 }
 impl<F: Float + FromPrimitive + AddAssign + SubAssign> EWVariance<F> {
     pub fn new(alpha: F) -> Self {
         Self {
             mean: EWMean::new(alpha),
-            sq_mean: EWMean::new(alpha),
+            variance: F::zero(),
             alpha,
         }
     }
@@ -43,24 +43,21 @@ where
     F: Float + FromPrimitive + AddAssign + SubAssign,
 {
     fn default() -> Self {
-        let alpha = F::from_f64(0.5).unwrap();
-        Self {
-            mean: EWMean::new(alpha),
-            sq_mean: EWMean::new(alpha),
-            alpha,
-        }
+        Self::new(F::from_f64(0.5).unwrap())
     }
 }
 
 impl<F: Float + FromPrimitive + AddAssign + SubAssign> Univariate<F> for EWVariance<F> {
     #[inline(always)]
     fn update(&mut self, x: F) {
+        if self.mean.initialized {
+            let delta = x - self.mean.get();
+            self.variance = (F::one() - self.alpha) * (self.variance + self.alpha * delta * delta);
+        }
         self.mean.update(x);
-        self.sq_mean.update(x * x)
     }
     #[inline(always)]
     fn get(&self) -> F {
-        let m = self.mean.get();
-        self.sq_mean.get() - m * m
+        self.variance
     }
 }
