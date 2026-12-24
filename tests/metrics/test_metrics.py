@@ -420,3 +420,20 @@ def test_balanced_accuracy_ignores_unseen_predicted_classes():
 
     # recall(0) = 1/2, recall(1) = 2/2, class 2 dropped -> (0.5 + 1.0) / 2
     assert metric.get() == pytest.approx(0.75)
+
+
+@pytest.mark.parametrize("decimals", [0, 1, 2])
+def test_rolling_roc_auc_with_tied_scores(decimals):
+    rng = random.Random(42)
+    window_size = 40
+    metric = metrics.RollingROCAUC(window_size=window_size)
+    y_true, y_pred = [], []
+    for _ in range(300):
+        score = round(rng.random(), decimals)
+        y_pred.append(score)
+        y_true.append(rng.random() < 0.2 + 0.6 * score)
+        metric.update(y_true[-1], y_pred[-1])
+        window = y_true[-window_size:]
+        if 0 < sum(window) < len(window):
+            expected = sk_metrics.roc_auc_score(window, y_pred[-window_size:])
+            assert metric.get() == pytest.approx(expected)

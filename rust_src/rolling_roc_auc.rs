@@ -109,10 +109,7 @@ impl RollingROCAUC {
             return 0.0;
         }
 
-        // Integer arithmetic and truncating `(c + prev_c) / 2` mirrors the C++
-        // behavior; tied scores across classes get an integer-truncated half-credit
-        // instead of the proper Mann-Whitney 0.5.
-        let mut auc: i64 = 0;
+        let mut doubled_auc: i64 = 0;
         let mut last_pos_score = f64::NAN;
         let mut c: i64 = 0;
         let mut prev_c: i64 = 0;
@@ -125,14 +122,14 @@ impl RollingROCAUC {
                 }
                 c += 1;
             } else if e.score == last_pos_score {
-                auc += (c + prev_c) / 2;
+                doubled_auc += c + prev_c;
             } else {
-                auc += c;
+                doubled_auc += 2 * c;
             }
         }
 
         let negatives = total - self.positives;
-        auc as f64 / (self.positives as f64 * negatives as f64)
+        doubled_auc as f64 / (2.0 * self.positives as f64 * negatives as f64)
     }
 
     pub fn true_labels(&self) -> Vec<i32> {
@@ -201,6 +198,17 @@ mod tests {
             m.update(*yt, *yp);
         }
         assert!(close(m.get(), 0.75), "got {}", m.get());
+    }
+
+    #[test]
+    fn tied_scores_get_half_credit() {
+        let mut m = RollingROCAUC::new(1, 10);
+        m.update(1, 0.5);
+        m.update(0, 0.5);
+        assert!(close(m.get(), 0.5), "got {}", m.get());
+        m.update(1, 0.9);
+        m.update(0, 0.1);
+        assert!(close(m.get(), 0.875), "got {}", m.get());
     }
 
     #[test]
